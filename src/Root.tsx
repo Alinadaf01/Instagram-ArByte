@@ -19,6 +19,8 @@ import {Gaming, TAIL6, V6_MUSIC_START, V6Props} from './v6/Gaming';
 import {GamingCover} from './v6/Cover';
 import {Qc, TAIL7, V7_MUSIC_START, V7Props} from './v7/Qc';
 import {QcCover} from './v7/Cover';
+import {NoEditor, TAIL8, V8_MUSIC_START, V8Props} from './v8/NoEditor';
+import {NoEditorCover} from './v8/Cover';
 
 const v2Metadata: CalculateMetadataFunction<V2Props> = async ({props}) => {
   const [edit, analysis, cut] = await Promise.all([
@@ -106,6 +108,26 @@ const v7Metadata: CalculateMetadataFunction<V7Props> = async ({props}) => {
   const beats = all.map((b) => b - start).filter((b) => b >= -0.01 && b <= total);
   const downbeats = all.filter((_, i) => i >= d0 && (i - d0) % 4 === 0).map((b) => b - start).filter((b) => b <= total);
   return {durationInFrames: Math.round(total * FPS), props: {...props, duration, words: edit?.words ?? [], segments: edit?.segments ?? [], beats, downbeats, hasMusic: hasMusic && !!mb, musicStart: start}};
+};
+
+const v8Metadata: CalculateMetadataFunction<V8Props> = async ({props}) => {
+  const [edit, mb, wave, hasMusic] = await Promise.all([
+    fetchJson<{duration: number; words: V8Props['words']; segments: V8Props['segments']}>('video8/edit.json'),
+    fetchJson<{beats: number[]; start?: number}>('video8/music_beats.json'),
+    fetchJson<{duration: number; env: number[]}>('video8/rawwave.json'),
+    exists('video8/music.mp3'),
+  ]);
+  const duration = edit?.duration ?? 38.4;
+  const total = duration + TAIL8;
+  const start = mb?.start ?? V8_MUSIC_START;
+  const all = mb?.beats ?? Array.from({length: Math.ceil(total * 2.15) + 4}, (_, i) => start + i * (60 / 129));
+  const d0 = all.findIndex((b) => b >= start - 0.05);
+  const beats = all.map((b) => b - start).filter((b) => b >= -0.01 && b <= total);
+  const downbeats = all.filter((_, i) => i >= d0 && (i - d0) % 4 === 0).map((b) => b - start).filter((b) => b <= total);
+  return {
+    durationInFrames: Math.round(total * FPS),
+    props: {...props, duration, words: edit?.words ?? [], segments: edit?.segments ?? [], beats, downbeats, hasMusic: hasMusic && !!mb, musicStart: start, wave: wave?.env ?? [], rawDuration: wave?.duration ?? 383},
+  };
 };
 
 // beats of music.mp3 re-based to a reel that starts `start` seconds into it
@@ -252,6 +274,17 @@ export const RemotionRoot: React.FC = () => (
     calculateMetadata={v7Metadata}
   />
   <Composition id="QcCover" component={QcCover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
+  <Composition
+    id="NoEditor"
+    component={NoEditor}
+    fps={FPS}
+    width={WIDTH}
+    height={HEIGHT}
+    durationInFrames={FPS * 40}
+    defaultProps={{duration: 38.4, words: [], segments: [], beats: [], downbeats: [], hasMusic: false, musicStart: V8_MUSIC_START, wave: [], rawDuration: 383}}
+    calculateMetadata={v8Metadata}
+  />
+  <Composition id="NoEditorCover" component={NoEditorCover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
   <Composition id="PriceList" component={PriceList} fps={FPS} width={1080} height={1350} durationInFrames={1} />
   <Composition id="I5Cover" component={I5Cover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
   <Composition id="SurfaceCover" component={SurfaceCover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
