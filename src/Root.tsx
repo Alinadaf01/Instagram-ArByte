@@ -21,6 +21,8 @@ import {Qc, TAIL7, V7_MUSIC_START, V7Props} from './v7/Qc';
 import {QcCover} from './v7/Cover';
 import {NoEditor, TAIL8, V8_MUSIC_START, V8Props} from './v8/NoEditor';
 import {NoEditorCover} from './v8/Cover';
+import {Analysis, TAIL9, V9_MUSIC_START, V9Props} from './v9/Analysis';
+import {AnalysisCover} from './v9/Cover';
 
 const v2Metadata: CalculateMetadataFunction<V2Props> = async ({props}) => {
   const [edit, analysis, cut] = await Promise.all([
@@ -127,6 +129,26 @@ const v8Metadata: CalculateMetadataFunction<V8Props> = async ({props}) => {
   return {
     durationInFrames: Math.round(total * FPS),
     props: {...props, duration, words: edit?.words ?? [], segments: edit?.segments ?? [], beats, downbeats, hasMusic: hasMusic && !!mb, musicStart: start, wave: wave?.env ?? [], rawDuration: wave?.duration ?? 383},
+  };
+};
+
+const v9Metadata: CalculateMetadataFunction<V9Props> = async ({props}) => {
+  const [edit, mb, hasMusic, hasCutout] = await Promise.all([
+    fetchJson<{duration: number; words: V9Props['words']; segments: V9Props['segments']}>('video9/edit.json'),
+    fetchJson<{beats: number[]; start?: number}>('video9/music_beats.json'),
+    exists('video9/music.mp3'),
+    exists('video9/cutout.webm'),
+  ]);
+  const duration = edit?.duration ?? 38.7;
+  const total = duration + TAIL9;
+  const start = mb?.start ?? V9_MUSIC_START;
+  const all = mb?.beats ?? Array.from({length: Math.ceil(total * 2.1) + 4}, (_, i) => start + i * (60 / 123));
+  const d0 = all.findIndex((b) => b >= start - 0.05);
+  const beats = all.map((b) => b - start).filter((b) => b >= -0.01 && b <= total);
+  const downbeats = all.filter((_, i) => i >= d0 && (i - d0) % 4 === 0).map((b) => b - start).filter((b) => b <= total);
+  return {
+    durationInFrames: Math.round(total * FPS),
+    props: {...props, duration, words: edit?.words ?? [], segments: edit?.segments ?? [], beats, downbeats, hasMusic: hasMusic && !!mb, musicStart: start, hasCutout},
   };
 };
 
@@ -285,6 +307,17 @@ export const RemotionRoot: React.FC = () => (
     calculateMetadata={v8Metadata}
   />
   <Composition id="NoEditorCover" component={NoEditorCover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
+  <Composition
+    id="Analysis"
+    component={Analysis}
+    fps={FPS}
+    width={WIDTH}
+    height={HEIGHT}
+    durationInFrames={FPS * 39}
+    defaultProps={{duration: 38.7, words: [], segments: [], beats: [], downbeats: [], hasMusic: false, musicStart: V9_MUSIC_START, hasCutout: false}}
+    calculateMetadata={v9Metadata}
+  />
+  <Composition id="AnalysisCover" component={AnalysisCover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
   <Composition id="PriceList" component={PriceList} fps={FPS} width={1080} height={1350} durationInFrames={1} />
   <Composition id="I5Cover" component={I5Cover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
   <Composition id="SurfaceCover" component={SurfaceCover} fps={FPS} width={WIDTH} height={HEIGHT} durationInFrames={1} />
